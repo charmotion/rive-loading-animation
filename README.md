@@ -12,7 +12,7 @@ Working examples of a **Rive loading animation** on the web: a character plays `
 const r = new rive.Rive({
   src: "characters/kiko.riv",
   canvas: document.getElementById("canvas"),
-  stateMachines: "CharacterViewModelMachine",
+  stateMachine: "CharacterViewModelMachine",
   autoBind: true,
   autoplay: true,
   onLoad: () => r.resizeDrawingSurfaceToCanvas(),
