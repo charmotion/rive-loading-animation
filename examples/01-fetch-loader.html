@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Rive loading animation while fetch() runs</title>
+<style>body{margin:0;display:grid;place-items:center;min-height:100vh;font-family:system-ui,sans-serif;background:#f4f1ea}canvas{width:320px;height:320px;display:block}p{text-align:center}</style>
+</head>
+<body>
+<div>
+  <canvas id="canvas" width="640" height="640"></canvas>
+  <p><button id="ok">Load (works)</button> <button id="fail">Load (fails)</button></p>
+  <p id="status" role="status">Idle.</p>
+</div>
+<script src="https://unpkg.com/@rive-app/canvas@2.59.0"></script>
+<script>
+  // mood numbers in these character files
+  const MOOD = { idle: 0, happy: 1, sad: 4, loading: 5 };
+
+  const r = new rive.Rive({
+    src: "../characters/kiko.riv",
+    canvas: document.getElementById("canvas"),
+    stateMachines: "CharacterViewModelMachine",
+    autoBind: true,
+    autoplay: true,
+    onLoad: () => r.resizeDrawingSurfaceToCanvas(),
+  });
+
+  // Safe before the file has loaded: does nothing until the view model exists.
+  function setMood(n) {
+    const mood = r.viewModelInstance?.number("mood");
+    if (mood) mood.value = n;
+  }
+
+  // Wrap any promise: loading while it runs, happy or sad when it settles.
+  async function withLoader(promise) {
+    setMood(MOOD.loading);
+    try {
+      const result = await promise;
+      setMood(MOOD.happy);
+      return result;
+    } catch (err) {
+      setMood(MOOD.sad);
+      throw err;
+    } finally {
+      setTimeout(() => setMood(MOOD.idle), 2500);
+    }
+  }
+
+  // Stand-in for fetch("/api/..."): resolves or rejects after 2 seconds.
+  const fakeRequest = (ok) => new Promise((resolve, reject) =>
+    setTimeout(() => (ok ? resolve("Loaded.") : reject(new Error("Failed."))), 2000));
+
+  const status = document.getElementById("status");
+  async function run(ok) {
+    status.textContent = "Loading…";
+    try { status.textContent = await withLoader(fakeRequest(ok)); }
+    catch (err) { status.textContent = err.message; }
+  }
+  document.getElementById("ok").onclick = () => run(true);
+  document.getElementById("fail").onclick = () => run(false);
+</script>
+</body>
+</html>

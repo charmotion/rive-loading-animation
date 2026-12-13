@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Rive page preloader: show a character until the page has loaded</title>
+<!-- Start downloading the .riv as early as possible -->
+<link rel="preload" href="../characters/gummo.riv" as="fetch" crossorigin>
+<style>
+  body{margin:0;font-family:system-ui,sans-serif;background:#f4f1ea}
+  main{max-width:640px;margin:0 auto;padding:60px 20px}
+  #preloader{position:fixed;inset:0;display:grid;place-items:center;background:#f4f1ea;transition:opacity .35s}
+  #preloader.hide{opacity:0;pointer-events:none}
+  #preloader canvas{width:240px;height:240px;display:block}
+</style>
+</head>
+<body>
+<div id="preloader" role="status" aria-label="Loading">
+  <canvas id="canvas" width="480" height="480"></canvas>
+</div>
+<main>
+  <h1>The page is ready</h1>
+  <p>The preloader stayed until the window load event (images, styles and scripts done), and at least 600 ms so it does not flash on fast connections.</p>
+  <p><button onclick="location.reload()">Reload to see it again</button></p>
+</main>
+<script src="https://unpkg.com/@rive-app/canvas@2.59.0"></script>
+<script>
+  const shownAt = performance.now();
+  const MIN_VISIBLE_MS = 600;
+
+  const r = new rive.Rive({
+    src: "../characters/gummo.riv",
+    canvas: document.getElementById("canvas"),
+    stateMachines: "CharacterViewModelMachine",
+    autoBind: true,
+    autoplay: true,
+    onLoad: () => {
+      r.resizeDrawingSurfaceToCanvas();
+      r.viewModelInstance.number("mood").value = 5; // loading
+    },
+  });
+
+  window.addEventListener("load", () => {
+    const wait = Math.max(0, MIN_VISIBLE_MS - (performance.now() - shownAt));
+    setTimeout(() => {
+      document.getElementById("preloader").classList.add("hide");
+      // Free the canvas and WebAssembly memory once it has faded out.
+      setTimeout(() => r.cleanup(), 400);
+    }, wait);
+  });
+</script>
+</body>
+</html>

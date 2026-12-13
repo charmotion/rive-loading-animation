@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Rive loading animation example: show a character while data loads | JavaScript</title>
+<meta name="description" content="Rive loading animation examples in plain JavaScript: a mascot loader for fetch requests (loading, then happy or sad), a loading button, a full page preloader, and no blank flash while the .riv downloads.">
+<link rel="canonical" href="https://charmotion.github.io/rive-loading-animation/">
+<link rel="preload" href="characters/kiko.riv" as="fetch" crossorigin>
+<style>
+  :root { --ink: #1d1d22; --muted: #6b6b73; --paper: #f4f1ea; --card: #fffdf8; --line: #e4dfd4; --ok: #2f7d4f; --bad: #b3402e; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 44px 20px 64px; }
+  h1 { font-size: clamp(28px, 4vw, 42px); line-height: 1.1; margin: 0 0 12px; letter-spacing: -0.02em; }
+  h2 { font-size: 20px; margin: 40px 0 12px; }
+  p.lede { color: var(--muted); max-width: 720px; margin: 0 0 28px; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+  .card h3 { margin: 0; font-size: 17px; }
+  .card p { margin: 0; color: var(--muted); font-size: 14px; }
+  /* The poster sits behind the canvas until the .riv has loaded, so there is never an empty box. */
+  .stage { width: 100%; aspect-ratio: 1; background: center / contain no-repeat url("posters/kiko_idle.webp"); border-radius: 14px; }
+  .stage.ready { background: none; }
+  canvas { width: 100%; height: 100%; display: block; }
+  .status { font-size: 14px; min-height: 21px; color: var(--muted); }
+  .status.ok { color: var(--ok); } .status.bad { color: var(--bad); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 14px; cursor: pointer; }
+  button.primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+  button:disabled { opacity: .7; cursor: progress; }
+  label { font-size: 14px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+  /* Loading button: a small mascot canvas inside the button */
+  .load-btn { display: inline-flex; align-items: center; gap: 8px; padding: 6px 16px 6px 8px; font-size: 15px; }
+  .load-btn canvas { width: 40px; height: 40px; }
+  /* Full page preloader */
+  #preloader { position: fixed; inset: 0; background: var(--paper); display: grid; place-items: center; z-index: 10; transition: opacity .35s ease; }
+  #preloader.hide { opacity: 0; pointer-events: none; }
+  #preloader .box { width: min(260px, 60vw); text-align: center; color: var(--muted); font-size: 14px; }
+  #preloader canvas { width: 100%; aspect-ratio: 1; height: auto; }
+  code, pre { font: 13px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  pre { background: #1d1d22; color: #f4f1ea; padding: 16px; border-radius: 14px; overflow: auto; margin: 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  td, th { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  ul.ex { padding-left: 18px; } ul.ex li { margin: 4px 0; }
+  a { color: var(--ink); }
+  footer { margin-top: 44px; color: var(--muted); font-size: 14px; }
+  @media (prefers-reduced-motion: reduce) { #preloader { transition: none; } }
+</style>
+</head>
+<body>
+<div id="preloader" aria-live="polite">
+  <div class="box"><canvas id="pre-canvas" width="520" height="520" aria-hidden="true"></canvas>Loading the page…</div>
+</div>
+
+<main>
+  <h1>Rive loading animation</h1>
+  <p class="lede">Three ways to use a Rive character as a loading animation, in plain JavaScript: while a request runs, inside a button, and as a full page preloader. The character plays <code>loading</code> while you wait, then <code>happy</code> or <code>sad</code> depending on the result. A poster image fills the box until the <code>.riv</code> file itself has loaded.</p>
+
+  <div class="grid">
+    <section class="card">
+      <h3>Loading state for a request</h3>
+      <p>Set <code>mood</code> to 5 before <code>fetch()</code>, then to 1 or 4 when it settles.</p>
+      <div class="stage" id="fetch-stage"><canvas id="fetch-canvas" width="720" height="720" aria-label="Kiko, an animated fox"></canvas></div>
+      <div class="row">
+        <button class="primary" id="fetch-btn">Load data</button>
+        <label><input type="checkbox" id="fail"> make it fail</label>
+      </div>
+      <div class="status" id="fetch-status" role="status">Idle.</div>
+    </section>
+
+    <section class="card">
+      <h3>Loading button</h3>
+      <p>A 40 px canvas inside the button. Idle until you click, then loading, then happy.</p>
+      <div class="row" style="flex:1;justify-content:center;align-content:center;min-height:200px">
+        <button class="load-btn" id="save-btn"><canvas id="btn-canvas" width="120" height="120" aria-hidden="true"></canvas><span>Save changes</span></button>
+      </div>
+      <div class="status" id="save-status" role="status"></div>
+    </section>
+
+    <section class="card">
+      <h3>Full page preloader</h3>
+      <p>Shown on page load until the page is ready, for at least 600 ms so it never flickers. It played when you opened this page.</p>
+      <div class="row" style="flex:1;justify-content:center;align-content:center;min-height:200px">
+        <button id="replay">Replay the preloader</button>
+      </div>
+      <div class="status">Fades out, then the Rive instance is cleaned up.</div>
+    </section>
+  </div>
+
+  <h2>The code behind the request demo</h2>
+<pre><code>const MOOD = { idle: 0, happy: 1, sad: 4, loading: 5 };
+
+const r = new rive.Rive({
+  src: "characters/kiko.riv",
+  canvas: document.getElementById("canvas"),
+  stateMachines: "CharacterViewModelMachine",
+  autoBind: true,
+  autoplay: true,
+  onLoad: () =&gt; r.resizeDrawingSurfaceToCanvas(),
+});
+const setMood = (n) =&gt; { r.viewModelInstance?.number("mood") &amp;&amp; (r.viewModelInstance.number("mood").value = n); };
+
+async function loadData() {
+  setMood(MOOD.loading);
+  try {
+    const res = await fetch("/api/items");
+    if (!res.ok) throw new Error(res.status);
+    setMood(MOOD.happy);
+    return await res.json();
+  } catch (err) {
+    setMood(MOOD.sad);
+    throw err;
+  } finally {
+    setTimeout(() =&gt; setMood(MOOD.idle), 2500);
+  }
+}</code></pre>
+
+  <h2>Moods in these character files</h2>
+  <table>
+    <tr><th><code>mood</code></th><th>Animation</th><th>Use it for</th></tr>
+    <tr><td>5</td><td>loading</td><td>A request or a page is loading</td></tr>
+    <tr><td>1</td><td>happy</td><td>It worked</td></tr>
+    <tr><td>4</td><td>sad</td><td>It failed</td></tr>
+    <tr><td>3</td><td>thinking</td><td>A longer job, such as an AI answer</td></tr>
+    <tr><td>0</td><td>idle</td><td>Nothing happening</td></tr>
+  </table>
+  <p>View model <code>Character</code> (number <code>mood</code>, boolean <code>accents</code>), state machine <code>CharacterViewModelMachine</code>. The other moods are wave 2, listening 6, talking 7, sleeping 8 and attention 9.</p>
+
+  <h2>One example per file</h2>
+  <ul class="ex">
+    <li><a href="examples/01-fetch-loader.html">01 Loading animation while fetch() runs</a></li>
+    <li><a href="examples/02-page-preloader.html">02 Full page preloader that fades out</a></li>
+    <li><a href="examples/03-loading-button.html">03 Loading button with a tiny character</a></li>
+    <li><a href="examples/04-no-blank-flash.html">04 Poster first, no blank box while the .riv downloads</a></li>
+  </ul>
+
+  <footer>
+    Source on <a href="https://github.com/charmotion/rive-loading-animation">GitHub</a>. Code MIT, characters CC BY 4.0.
+    Characters made with <a href="https://charmotion.app">Charmotion</a>, which turns your own character image into a Rive file like these.
+    Not affiliated with Rive.
+  </footer>
+</main>
+
+<script src="https://unpkg.com/@rive-app/canvas@2.59.0"></script>
+<script>
+  const MOOD = { idle: 0, happy: 1, sad: 4, loading: 5 };
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+
+  /** Starts a character on a canvas. onReady runs once the .riv is loaded and bound. */
+  function mascot(canvas, { src = "characters/kiko.riv", mood = MOOD.idle, onReady } = {}) {
+    const r = new rive.Rive({
+      src,
+      canvas,
+      stateMachines: "CharacterViewModelMachine",
+      autoBind: true,
+      autoplay: true,
+      onLoad: () => {
+        r.resizeDrawingSurfaceToCanvas();
+        r.viewModelInstance.number("mood").value = mood;
+        onReady?.(r);
+      },
+    });
+    r.setMood = (n) => { const p = r.viewModelInstance?.number("mood"); if (p) p.value = n; };
+    return r;
+  }
+
+  // Full page preloader: keep it up until the page has loaded, and at least 600 ms.
+  let pre = null;
+  function showPreloader() {
+    const el = document.getElementById("preloader");
+    el.classList.remove("hide");
+    pre?.cleanup();
+    pre = mascot(document.getElementById("pre-canvas"), { mood: MOOD.loading });
+    const shownAt = performance.now();
+    const pageReady = document.readyState === "complete"
+      ? Promise.resolve()
+      : new Promise((done) => window.addEventListener("load", done, { once: true }));
+    return pageReady
+      .then(() => wait(Math.max(0, 600 - (performance.now() - shownAt))))
+      .then(() => {
+        el.classList.add("hide");
+        setTimeout(() => { pre?.cleanup(); pre = null; }, 400);
+      });
+  }
+  showPreloader();
+  document.getElementById("replay").addEventListener("click", () => {
+    showPreloader();
+  });
+
+  // Request demo. fakeFetch stands in for your real fetch().
+  const fetchStage = document.getElementById("fetch-stage");
+  const fetchStatus = document.getElementById("fetch-status");
+  const fetchBtn = document.getElementById("fetch-btn");
+  const card = mascot(document.getElementById("fetch-canvas"), { onReady: () => fetchStage.classList.add("ready") });
+  let resetTimer;
+
+  async function fakeFetch(fail) {
+    await wait(2200);
+    if (fail) throw new Error("Server said 500");
+    return { items: 12 };
+  }
+
+  fetchBtn.addEventListener("click", async () => {
+    clearTimeout(resetTimer);
+    fetchBtn.disabled = true;
+    fetchStatus.className = "status";
+    fetchStatus.textContent = "Loading…";
+    card.setMood(MOOD.loading);
+    try {
+      const data = await fakeFetch(document.getElementById("fail").checked);
+      card.setMood(MOOD.happy);
+      fetchStatus.className = "status ok";
+      fetchStatus.textContent = `Loaded ${data.items} items.`;
+    } catch (err) {
+      card.setMood(MOOD.sad);
+      fetchStatus.className = "status bad";
+      fetchStatus.textContent = `Failed: ${err.message}.`;
+    } finally {
+      fetchBtn.disabled = false;
+      resetTimer = setTimeout(() => card.setMood(MOOD.idle), 2500);
+    }
+  });
+
+  // Loading button.
+  const saveBtn = document.getElementById("save-btn");
+  const saveLabel = saveBtn.querySelector("span");
+  const saveStatus = document.getElementById("save-status");
+  const btnMascot = mascot(document.getElementById("btn-canvas"), { src: "characters/owly.riv" });
+  saveBtn.addEventListener("click", async () => {
+    saveBtn.disabled = true;
+    saveBtn.setAttribute("aria-busy", "true");
+    saveLabel.textContent = "Saving…";
+    saveStatus.textContent = "";
+    btnMascot.setMood(MOOD.loading);
+    await wait(1800);
+    btnMascot.setMood(MOOD.happy);
+    saveLabel.textContent = "Saved";
+    saveStatus.textContent = "Saved. The button resets in 2 seconds.";
+    saveBtn.removeAttribute("aria-busy");
+    await wait(2000);
+    btnMascot.setMood(MOOD.idle);
+    saveLabel.textContent = "Save changes";
+    saveStatus.textContent = "";
+    saveBtn.disabled = false;
+  });
+
+  window.addEventListener("resize", () => [card, btnMascot, pre].forEach((r) => r?.resizeDrawingSurfaceToCanvas()));
+</script>
+</body>
+</html>

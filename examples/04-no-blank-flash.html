@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Rive: show a poster until the .riv has loaded (no blank canvas)</title>
+<link rel="preload" href="../characters/kiko.riv" as="fetch" crossorigin>
+<style>
+  body{margin:0;display:grid;place-items:center;min-height:100vh;font-family:system-ui,sans-serif;background:#f4f1ea}
+  /* The poster is a still frame of the same pose. It sits behind the canvas
+     until onLoad, so the box is never empty while the file downloads. */
+  .stage{width:320px;height:320px;background:center/contain no-repeat url("../posters/kiko_loading.webp")}
+  .stage.ready{background:none}
+  canvas{width:100%;height:100%;display:block}
+  p{text-align:center;color:#6b6b73}
+</style>
+</head>
+<body>
+<div>
+  <div class="stage" id="stage"><canvas id="canvas" width="640" height="640" aria-label="Kiko, loading"></canvas></div>
+  <p>Throttle the network in DevTools to see the poster first.</p>
+</div>
+<script src="https://unpkg.com/@rive-app/canvas@2.59.0"></script>
+<script>
+  const stage = document.getElementById("stage");
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  // With reduced motion on, keep the still poster and skip the animation.
+  if (!reduceMotion) {
+    const r = new rive.Rive({
+      src: "../characters/kiko.riv",
+      canvas: document.getElementById("canvas"),
+      stateMachines: "CharacterViewModelMachine",
+      autoBind: true,
+      autoplay: true,
+      onLoad: () => {
+        r.resizeDrawingSurfaceToCanvas();
+        r.viewModelInstance.number("mood").value = 5; // loading
+        stage.classList.add("ready");
+      },
+      onLoadError: () => console.warn("Rive file failed to load, the poster stays."),
+    });
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Rive loading button: a small character inside a button</title>
+<style>
+  body{margin:0;display:grid;place-items:center;min-height:100vh;font-family:system-ui,sans-serif;background:#f4f1ea}
+  button{display:inline-flex;align-items:center;gap:8px;border:1px solid #ddd;background:#fff;border-radius:999px;padding:6px 18px 6px 8px;font:inherit;font-size:16px;cursor:pointer}
+  button:disabled{cursor:progress;opacity:.75}
+  button canvas{width:40px;height:40px;display:block}
+</style>
+</head>
+<body>
+<button id="btn">
+  <canvas id="canvas" width="120" height="120" aria-hidden="true"></canvas>
+  <span>Send</span>
+</button>
+<script src="https://unpkg.com/@rive-app/canvas@2.59.0"></script>
+<script>
+  const btn = document.getElementById("btn");
+  const label = btn.querySelector("span");
+
+  // The canvas is drawn at 3x its CSS size (120 for 40 px) so it stays sharp.
+  const r = new rive.Rive({
+    src: "../characters/owly.riv",
+    canvas: document.getElementById("canvas"),
+    stateMachines: "CharacterViewModelMachine",
+    autoBind: true,
+    autoplay: true,
+    onLoad: () => {
+      r.resizeDrawingSurfaceToCanvas();
+      r.viewModelInstance.boolean("accents").value = false; // no extras at this size
+    },
+  });
+  const setMood = (n) => { const p = r.viewModelInstance?.number("mood"); if (p) p.value = n; };
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    btn.setAttribute("aria-busy", "true");
+    label.textContent = "Sending…";
+    setMood(5); // loading
+    await wait(1800); // your real request goes here
+    setMood(1); // happy
+    label.textContent = "Sent";
+    btn.removeAttribute("aria-busy");
+    await wait(2000);
+    setMood(0); // idle
+    label.textContent = "Send";
+    btn.disabled = false;
+  });
+</script>
+</body>
+</html>
