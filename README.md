@@ -108,6 +108,7 @@ Kiko (fox), Owly (owl) and Gummo come from [free-rive-mascots](https://github.co
 - [react-rive-state-machine-example](https://github.com/charmotion/react-rive-state-machine-example): the same characters driven by React state
 - [nextjs-rive-animation-example](https://github.com/charmotion/nextjs-rive-animation-example): Rive in the Next.js App Router
 - [animated-ai-chatbot-avatar](https://github.com/charmotion/animated-ai-chatbot-avatar): a chat avatar that listens, thinks and talks
+- [jetpack-compose-rive-example](https://github.com/charmotion/jetpack-compose-rive-example): Android and Jetpack Compose
 - [swiftui-mascot-example](https://github.com/charmotion/swiftui-mascot-example): SwiftUI and Xcode
 - Rive docs: [Web runtime](https://rive.app/docs/runtimes/web/web-js) and [Data Binding](https://rive.app/docs/runtimes/data-binding)
 
